@@ -1,0 +1,198 @@
+---
+title: "Félix's first dashboard"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+---
+  
+```{r include=FALSE}
+library(flexdashboard)
+library(knitr)
+library(dplyr)
+library(ggplot2)
+library(DT)
+library(rpivotTable)
+library(openintro)
+library(plotly)
+library(highcharter)
+library(ggvis)
+```
+
+```{r include = FALSE}
+data <- read.csv("~/Apps/vehicle.csv")
+
+```
+
+```{r}
+mycolors <- c("blue","#FFC125","darkgreen","darkorange")
+```
+
+
+Interactive data visualization
+=====================================
+  
+Row
+-------------------------------------
+  
+### Car Failure Analysis
+  
+```{r}
+valueBox(paste("Failure"),
+         color = "warning")
+```
+
+### Car failures in US
+
+```{r}
+valueBox(length(data$State),
+         icon = "fa-user")
+```
+
+### **Labor cost**
+
+```{r}
+gauge(round(mean(data$lc),
+            digits = 2),
+      min = 0,
+      max = 350,
+      gaugeSectors(success = c(0,150),
+                   warning = c(151,240),
+                   danger = c(241,350),
+                   colors = c("green","yellow","red"))) 
+```
+
+
+### Massachusetts
+
+```{r}
+valueBox(sum(data$State == "MA"),
+         icon = "fa-building")
+```
+
+### California
+
+```{r}
+valueBox(sum(data$State == "CA"),
+         icon = "fa-building")
+```
+
+### Texas
+
+```{r}
+valueBox(sum(data$State == "TX"),
+         icon = "fa-building")
+```
+
+### Florida
+
+```{r}
+valueBox(sum(data$State == "FL"),
+         icon = "fa-building")
+```
+
+
+Row
+---------------------------------------
+
+### Failures by state
+
+```{r}
+p1 <- data %>%
+      group_by(State) %>%
+      summarise(count = n()) %>%
+      plot_ly(x = ~State,
+              y = ~ count,
+              color = 'blue',
+              type = 'bar') %>%
+      layout(xaxis = list(title = 'Failures by state'),
+             yaxis = list(title = 'Count'))
+p1
+
+```
+
+### Top states
+
+```{r}
+p2 <- data %>%
+  group_by(State) %>%
+  summarise(count = n()) %>%
+  filter(count > 50) %>%
+  plot_ly(labels = ~ State,
+          values = ~ count,
+          marker = list(color = mycolors)) %>%
+  add_pie(hole = 0.30)
+p2
+```
+
+Row
+--------------------------------------
+### FM vs mileage
+
+```{r}
+p3 <- plot_ly(data,
+              x = ~fm,
+              y = ~Mileage,
+              text = paste("FM:", data$fm,
+                           "Mileage:", data$Mileage),
+              type = "bar") %>%
+  layout(xaxis = list(title = 'FM'),
+         yaxis = list(title = 'Failure Mileage'))
+p3
+
+```
+
+
+### Scatter plot of month vs mileage
+
+```{r}
+p4 <- plot_ly(data, x=~fm) %>%
+  add_markers(y = ~Mileage,
+              text = ~paste("Mileage:", Mileage),
+              showlegend = F) %>%
+  add_lines(y = ~fitted(loess(Mileage~fm)),
+            name = "Loess Smoother",
+            color = ("#FFC125"),
+            showlegend = T) %>%
+  layout(xaxis = list(title = 'Month'),
+         yaxis = list(title = 'Mileage'))
+p4
+```
+
+
+Map
+============================================
+
+### Map
+
+```{r}
+car <- data %>%
+  group_by(State) %>%
+  summarise(total = n())
+car$State <- abbr2state(car$State)
+
+highchart() %>%
+  hc_title(text = "Car failures in US")%>%
+  hc_subtitle(text = "Source: vehicle.csv")%>%
+  hc_add_series_map(usgeojson, car,
+                    name = "state",
+                    value = "total",
+                    joinBy = c("woename", "State")) %>%
+  hc_mapNavigation(enabled = T)
+```
+
+
+Pivot table
+==========================================
+
+### Pivot table
+
+
+```{r}
+rpivotTable(data = data,
+            rows = "State",
+            cols = "fm",
+            aggregatorName = "Count",
+            rendererName = "Heatmap") 
+```
+
